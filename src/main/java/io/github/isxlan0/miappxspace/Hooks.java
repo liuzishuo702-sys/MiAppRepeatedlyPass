@@ -57,4 +57,13 @@ final class Hooks {
         for(Method method:type.getDeclaredMethods())if(method.getName().equals(name))result.add(hookMethod(method,callback));
         return result;
     }
+    static int deoptimizeAllMethods(Class<?> type,String name) {
+        int count=0;
+        for(Method method:type.getDeclaredMethods())if(method.getName().equals(name)){
+            int modifiers=method.getModifiers();
+            if(java.lang.reflect.Modifier.isAbstract(modifiers)||java.lang.reflect.Modifier.isNative(modifiers))continue;
+            if(api.deoptimize(method))count++;
+        }
+        return count;
+    }
 }

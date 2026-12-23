@@ -122,6 +122,9 @@ public final class ProfileHook extends io.github.libxposed.api.XposedModule {
             }
         };
         if(Hooks.hookAllMethods(details,"getMaxAllowed",quota).isEmpty()||Hooks.hookAllMethods(details,"getMaxAllowedPerParent",quota).isEmpty())throw new IllegalStateException("CLONE quota methods missing");
+        // Prevent ART from bypassing the trivial UserTypeDetails getters via inlining into UMS quota checks.
+        for(String caller:new String[]{"getRemainingCreatableProfileCount","getRemainingCreatableUserCount","canAddMoreProfilesToUser","canAddMoreUsersOfType","createUserInternalUncheckedNoTracing"})
+            Hooks.deoptimizeAllMethods(ums,caller);
         // Only a root request matching the protected registry may select a reserved ID.
         // Hook exactly the reviewed signature selected from this ROM, including trailing parameters.
         Hooks.hookMethod(creation,new HookCallback(){
