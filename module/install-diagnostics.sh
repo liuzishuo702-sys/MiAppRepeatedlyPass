@@ -70,7 +70,8 @@ miapp_environment() {
     miapp_print "  Root installer: unknown"
   fi
   miapp_module_info /data/adb/modules/zygisk_lsposed 'LSPosed (installed)'
+  miapp_module_info /data/adb/modules/zygisk_vector 'Vector (installed)'
   miapp_module_info /data/adb/modules/zygisksu 'Zygisk Next (installed)'
-  miapp_print "  Xposed runtime API: see MiAppXSpace runtime environment in LSPosed logs"
+  miapp_print "  Xposed runtime API: see MiAppXSpace runtime environment in LSPosed/Vector logs"
   miapp_print "- 安装环境记录结束"
 }

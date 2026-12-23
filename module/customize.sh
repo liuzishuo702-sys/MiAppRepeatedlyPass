@@ -4,9 +4,36 @@ miapp_environment
 [ "$BOOTMODE" = true ] || miapp_abort "请在 KernelSU 或 Magisk 管理器中安装。"
 [ "$ARCH" = arm64 ] || miapp_abort "仅支持 arm64。"
 [ "$API" = 37 ] || miapp_abort "仅适配 SDK 37。"
-[ -d /data/adb/modules/zygisk_lsposed ] || miapp_abort "请先安装并启用 LSPosed。"
-[ ! -f /data/adb/modules/zygisk_lsposed/disable ] || miapp_abort "LSPosed 处于禁用状态。"
-[ ! -f /data/adb/modules/zygisk_lsposed/remove ] || miapp_abort "LSPosed 已安排卸载，请先取消卸载。"
+miapp_xposed_active=
+miapp_xposed_found=0
+miapp_xposed_disabled=0
+miapp_xposed_remove=0
+for miapp_xposed_dir in /data/adb/modules/zygisk_lsposed /data/adb/modules/zygisk_vector; do
+  [ -d "$miapp_xposed_dir" ] || continue
+  miapp_xposed_found=1
+  if [ -f "$miapp_xposed_dir/remove" ]; then
+    miapp_xposed_remove=1
+    continue
+  fi
+  if [ -f "$miapp_xposed_dir/disable" ]; then
+    miapp_xposed_disabled=1
+    continue
+  fi
+  miapp_xposed_active=$miapp_xposed_dir
+  break
+done
+if [ -z "$miapp_xposed_active" ]; then
+  if [ "$miapp_xposed_found" -eq 0 ]; then
+    miapp_abort "请先安装并启用 LSPosed 或 Vector。"
+  elif [ "$miapp_xposed_disabled" -eq 1 ] && [ "$miapp_xposed_remove" -eq 0 ]; then
+    miapp_abort "LSPosed / Vector 处于禁用状态。"
+  elif [ "$miapp_xposed_remove" -eq 1 ] && [ "$miapp_xposed_disabled" -eq 0 ]; then
+    miapp_abort "LSPosed / Vector 已安排卸载，请先取消卸载。"
+  else
+    miapp_abort "未检测到可用的 LSPosed / Vector（存在禁用或待卸载项）。"
+  fi
+fi
+miapp_print "- 检测到 Xposed 框架目录：$miapp_xposed_active"
 . "$MODPATH/upgrade.sh"
 for legacy_module in /data/adb/modules/miapp_instances /data/adb/modules_update/miapp_instances; do
   miapp_check_legacy_module "$legacy_module" || miapp_abort "旧版模块已安排卸载；请先在管理器取消卸载，再安装新版以保留分身。"
@@ -52,11 +79,11 @@ for legacy_module in /data/adb/modules/miapp_instances /data/adb/modules_update/
   miapp_retire_legacy_module "$legacy_module" || miapp_abort "旧模块兼容处理失败，请保留旧模块目录与分身数据并检查权限。"
 done
 if /system/bin/pm path dev.miapp.instances 2>/dev/null | grep -q '^package:'; then
-  miapp_print "- 检测到旧 Hook 包 dev.miapp.instances，请在 LSPosed 禁用并手动卸载旧 APK，避免同时启用。"
+  miapp_print "- 检测到旧 Hook 包 dev.miapp.instances，请在 LSPosed / Vector 禁用并手动卸载旧 APK，避免同时启用。"
 fi
 "$MODPATH/bin/miapp" refresh-titles >> "$MODPATH/status.log" 2>&1 || miapp_print "- 桌面名称缓存将在服务启动后初始化。"
 miapp_print "- 需要支持 libxposed API 102 的框架，本版本不再提供 legacy 入口。"
-miapp_print "- 在 LSPosed 启用 io.github.isxlan0.miappxspace，选择系统框架、系统桌面、安全核心组件、手机管家、系统界面、设置。"
-miapp_print "- 包名已更新，需在 LSPosed 重新启用新模块并重启；旧 ID 模块已禁用，可在管理器移除。"
+miapp_print "- 在 LSPosed / Vector 启用 io.github.isxlan0.miappxspace，选择系统框架、系统桌面、安全核心组件、手机管家、系统界面、设置。"
+miapp_print "- 包名已更新，需在 LSPosed / Vector 重新启用新模块并重启；旧 ID 模块已禁用，可在管理器移除。"
 miapp_print "- 卸载之前请先在 应用设置 → 应用双开 → 设置 中选择删除双开账户，然后卸载 LSP 模块 APK，最后卸载 Magisk / KernelSU 模块，否则可能导致系统异常。"
 miapp_print "- 本次安装日志：/data/adb/modules/${MODPATH##*/}/install.log（重启后）"
