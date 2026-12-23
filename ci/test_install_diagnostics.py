@@ -14,7 +14,7 @@ BASH = shutil.which('bash') if os.name != 'nt' else r'C:\Program Files\Git\bin\b
 @unittest.skipUnless(BASH and Path(BASH).is_file(), 'POSIX shell unavailable')
 class InstallDiagnosticsTests(unittest.TestCase):
     def run_installer(self, *, api='37', arch='arm64', boot='true', lsp='enabled',
-                      root='ksu', scan_fail=False):
+                      vector='missing', root='ksu', scan_fail=False):
         with tempfile.TemporaryDirectory(prefix='miapp-installer-') as folder:
             base = Path(folder).resolve()
             adb = base / 'adb'
@@ -33,6 +33,13 @@ class InstallDiagnosticsTests(unittest.TestCase):
                     'name=LSPosed\r\nversion=v2.2.1 (7912)\r\nversionCode=7912\r\n', encoding='utf-8')
                 if lsp in ('disable', 'remove'):
                     (lsposed / lsp).touch()
+            if vector != 'missing':
+                vector_dir = adb / 'modules/zygisk_vector'
+                vector_dir.mkdir(parents=True)
+                (vector_dir / 'module.prop').write_text(
+                    'name=Vector\nversion=v2.2 (3120)\nversionCode=3120\n', encoding='utf-8')
+                if vector in ('disable', 'remove'):
+                    (vector_dir / vector).touch()
             zygisk = adb / 'modules/zygisksu'
             zygisk.mkdir(parents=True)
             (zygisk / 'module.prop').write_text(
@@ -110,6 +117,22 @@ class InstallDiagnosticsTests(unittest.TestCase):
         self.assertIn('Root su: 3.0.0:SukiSU', log)
         self.assertIn('KSU_KERNEL_VER_CODE=30001', log)
         self.assertIn('LSPosed (installed): name=LSPosed; version=v2.2.1 (7912); versionCode=7912; state=enabled', log)
+        self.assertIn('Vector (installed): not installed / metadata unavailable', log)
+
+    def test_vector_framework_support(self):
+        code, log = self.run_installer(lsp='missing', vector='enabled')
+        self.assertEqual(code, 0)
+        self.assertIn('LSPosed (installed): not installed / metadata unavailable', log)
+        self.assertIn('Vector (installed): name=Vector; version=v2.2 (3120); versionCode=3120; state=enabled', log)
+        self.assertIn('检测到 Xposed 框架目录：', log)
+        self.assertIn('/modules/zygisk_vector', log)
+
+        for config in [{'lsp': 'disable', 'vector': 'enabled'},
+                       {'lsp': 'remove', 'vector': 'enabled'}]:
+            with self.subTest(config=config):
+                code, log = self.run_installer(**config)
+                self.assertEqual(code, 0)
+                self.assertIn('/modules/zygisk_vector', log)
 
     def test_magisk(self):
         code, log = self.run_installer(root='magisk')
@@ -126,9 +149,12 @@ class InstallDiagnosticsTests(unittest.TestCase):
         for config, error in [({'api': '36'}, '仅适配 SDK 37'),
                               ({'arch': 'x64'}, '仅支持 arm64'),
                               ({'boot': 'false'}, '请在 KernelSU 或 Magisk'),
-                              ({'lsp': 'disable'}, 'LSPosed 处于禁用状态'),
-                              ({'lsp': 'remove'}, 'LSPosed 已安排卸载'),
-                              ({'lsp': 'missing'}, '请先安装并启用 LSPosed')]:
+                              ({'lsp': 'disable'}, 'LSPosed / Vector 处于禁用状态'),
+                              ({'lsp': 'remove'}, 'LSPosed / Vector 已安排卸载'),
+                              ({'lsp': 'missing'}, '请先安装并启用 LSPosed 或 Vector'),
+                              ({'lsp': 'missing', 'vector': 'disable'}, 'LSPosed / Vector 处于禁用状态'),
+                              ({'lsp': 'missing', 'vector': 'remove'}, 'LSPosed / Vector 已安排卸载'),
+                              ({'lsp': 'disable', 'vector': 'remove'}, '未检测到可用的 LSPosed / Vector')]:
             with self.subTest(config=config):
                 code, log = self.run_installer(**config)
                 self.assertEqual(code, 1)

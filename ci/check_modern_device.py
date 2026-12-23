@@ -37,7 +37,12 @@ def main():
     try:
         subprocess.run(adb+['push',str(testapk),remote+'/tests.apk'],check=True,capture_output=True)
         subprocess.run(adb+['push',str(ROOT/'dist/bridge.apk'),remote+'/bridge.apk'],check=True,capture_output=True)
-        shell(f'cp /data/adb/modules/zygisk_lsposed/framework.dex {remote}/framework.dex')
+        shell(
+            'for f in /data/adb/modules/zygisk_lsposed/framework.dex /data/adb/modules/zygisk_vector/framework.dex; do '
+            'd=${f%/*}; if [ -f "$f" ] && [ ! -f "$d/disable" ] && [ ! -f "$d/remove" ]; then '
+            f'cp "$f" {remote}/framework.dex; exit 0; fi; done; '
+            'echo "Missing enabled LSPosed/Vector framework.dex" >&2; exit 1'
+        )
         for test in ('ModernHookTest','HealthStateTest','ActivationStatusTest','RootProviderTest','SystemHookInstallTest','CloneRoutingDeviceTest'):
             result=shell(f'CLASSPATH={remote}/tests.apk:{remote}/bridge.apk:{remote}/framework.dex app_process /system/bin io.github.isxlan0.miappxspace.{test} {remote}')
             assert 'PASS:' in result,result

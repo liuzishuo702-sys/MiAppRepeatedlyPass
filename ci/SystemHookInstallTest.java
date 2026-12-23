@@ -30,6 +30,7 @@ public final class SystemHookInstallTest {
                         }
                         return b;
                     });
+                case "deoptimize":return Boolean.TRUE;
                 case "log":if(a.length>=3)System.out.println(a[2]);return null;
                 default:return identity(p,m,a);
             }
